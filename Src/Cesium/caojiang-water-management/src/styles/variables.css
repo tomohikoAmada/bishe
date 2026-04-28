@@ -1,0 +1,152 @@
+:root {
+    /* 主题颜色 */
+    --primary-color: #0f4c75;
+    --secondary-color: #3282b8;
+    --accent-primary: #64b5f6;
+    --accent-secondary: #81c784;
+    --accent-success: #4CAF50;
+    --accent-warning: #FF9800;
+    --accent-danger: #F44336;
+
+    /* 背景颜色 */
+    --bg-primary: #1a1a1a;
+    --bg-secondary: rgba(255, 255, 255, 0.05);
+    --bg-hover: rgba(255, 255, 255, 0.1);
+    --bg-active: rgba(255, 255, 255, 0.15);
+
+    /* 面板背景 */
+    --panel-bg: rgba(0, 0, 0, 0.85);
+    --panel-header-bg: linear-gradient(135deg, #0f4c75, #3282b8);
+
+    /* 文字颜色 */
+    --text-primary: #ffffff;
+    --text-secondary: #bbbbbb;
+    --text-muted: #888888;
+    --text-inverse: #000000;
+
+    /* 边框和分割线 */
+    --border-color: rgba(255, 255, 255, 0.1);
+    --border-color-light: rgba(255, 255, 255, 0.05);
+    --border-color-strong: rgba(255, 255, 255, 0.2);
+
+    /* 按钮颜色 */
+    --btn-primary: linear-gradient(135deg, #667eea, #764ba2);
+    --btn-secondary: linear-gradient(135deg, #667eea, #764ba2);
+    --btn-success: linear-gradient(135deg, #4CAF50, #45a049);
+    --btn-warning: linear-gradient(135deg, #FF9800, #F57C00);
+    --btn-danger: linear-gradient(135deg, #F44336, #D32F2F);
+
+    /* 状态颜色 */
+    --status-success: #4CAF50;
+    --status-warning: #FF9800;
+    --status-danger: #F44336;
+    --status-info: #2196F3;
+
+    /* 间距 */
+    --spacing-xs: 4px;
+    --spacing-sm: 8px;
+    --spacing-md: 16px;
+    --spacing-lg: 24px;
+    --spacing-xl: 32px;
+
+    /* 圆角 */
+    --border-radius: 8px;
+    --border-radius-sm: 4px;
+    --border-radius-lg: 12px;
+
+    /* 阴影 */
+    --shadow-sm: 0 1px 3px rgba(0, 0, 0, 0.12);
+    --shadow-md: 0 4px 6px rgba(0, 0, 0, 0.15);
+    --shadow-lg: 0 10px 25px rgba(0, 0, 0, 0.2);
+    --shadow-xl: 0 20px 40px rgba(0, 0, 0, 0.3);
+
+    /* 过渡动画 */
+    --transition-fast: 0.15s ease;
+    --transition-normal: 0.3s ease;
+    --transition-slow: 0.5s ease;
+
+    /* Z-index层级 */
+    --z-dropdown: 1000;
+    --z-modal: 1050;
+    --z-notification: 1100;
+    --z-tooltip: 1200;
+
+    /* 面板尺寸 */
+    --header-height: 60px;
+    --header-height-mobile: 50px;
+    --control-panel-width: 320px;
+    --data-panel-width: 300px;
+    --chart-panel-height: 200px;
+
+    /* Cesium相关 */
+    --cesium-bg: #0a0a0a;
+    --cesium-ui-bg: rgba(0, 0, 0, 0.7);
+
+    /* 水利设施颜色 */
+    --dam-primary: #2E4057;
+    --dam-secondary: #4A90A4;
+    --gate-primary: #FF6B35;
+    --gate-secondary: #F7931E;
+    --reservoir-primary: #1E88E5;
+    --reservoir-secondary: #42A5F5;
+    --monitoring-primary: #4CAF50;
+    --monitoring-secondary: #66BB6A;
+
+    /* 水流和水位颜色 */
+    --water-flow: #00BCD4;
+    --water-level-low: #4CAF50;
+    --water-level-normal: #2196F3;
+    --water-level-high: #FF9800;
+    --water-level-danger: #F44336;
+
+    /* 图表颜色 */
+    --chart-primary: #64b5f6;
+    --chart-secondary: #81c784;
+    --chart-grid: #333333;
+    --chart-text: #ffffff;
+}
+
+/* 深色主题变量 */
+[data-theme="dark"] {
+    --bg-primary: #0d1117;
+    --bg-secondary: rgba(255, 255, 255, 0.03);
+    --panel-bg: rgba(0, 0, 0, 0.9);
+    --text-primary: #f0f6fc;
+    --text-secondary: #8b949e;
+}
+
+/* 浅色主题变量 */
+[data-theme="light"] {
+    --bg-primary: #ffffff;
+    --bg-secondary: rgba(0, 0, 0, 0.05);
+    --panel-bg: rgba(255, 255, 255, 0.9);
+    --text-primary: #24292f;
+    --text-secondary: #656d76;
+    --border-color: rgba(0, 0, 0, 0.1);
+}
+
+/* 响应式断点 */
+@media (max-width: 1200px) {
+    :root {
+        --control-panel-width: 280px;
+        --data-panel-width: 260px;
+    }
+}
+
+@media (max-width: 768px) {
+    :root {
+        --header-height: var(--header-height-mobile);
+        --control-panel-width: 100%;
+        --data-panel-width: 100%;
+        --spacing-lg: 16px;
+        --spacing-xl: 24px;
+    }
+}
+
+@media (max-width: 480px) {
+    :root {
+        --spacing-md: 12px;
+        --spacing-lg: 16px;
+        --border-radius: 6px;
+    }
+}

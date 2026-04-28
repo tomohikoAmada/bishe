@@ -1,0 +1,42 @@
+{
+  "name": "caojiang-water-management",
+  "version": "1.0.0",
+  "private": true,
+  "type": "module",
+  "description": "曹娥江水利工程数字孪生管理系统",
+  "scripts": {
+    "dev": "vite",
+    "dev:full": "concurrently \"npm run dev\" \"npm run backend\"",
+    "backend": "cd ../water-monitoring-backend && npm start",
+    "build": "vite build",
+    "preview": "vite preview",
+    "preview:api": "vite preview --host",
+    "lint": "eslint . --ext .vue,.js,.jsx,.cjs,.mjs --fix --ignore-path .gitignore",
+    "type-check": "vue-tsc --noEmit",
+    "test:api": "node scripts/test-api.js"
+  },
+  "dependencies": {
+    "vue": "^3.5.13",
+    "pinia": "^2.1.7",
+    "cesium": "^1.95.0"
+  },
+  "devDependencies": {
+    "@vitejs/plugin-vue": "^5.2.3",
+    "vite": "^6.2.4",
+    "vite-plugin-vue-devtools": "^7.7.2",
+    "vite-plugin-cesium": "^1.2.22",
+    "eslint": "^8.57.0",
+    "eslint-plugin-vue": "^9.17.0",
+    "concurrently": "^8.2.2",
+    "cross-env": "^7.0.3"
+  },
+  "engines": {
+    "node": ">=16.0.0",
+    "npm": ">=8.0.0"
+  },
+  "browserslist": [
+    "> 1%",
+    "last 2 versions",
+    "not dead"
+  ]
+}

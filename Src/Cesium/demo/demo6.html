@@ -1,0 +1,1860 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+    <meta charset="utf-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1">
+    <title>曹娥江水利工程数字孪生管理系统</title>
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/cesium/1.95.0/Cesium.js"></script>
+    <link href="https://cdnjs.cloudflare.com/ajax/libs/cesium/1.95.0/Widgets/widgets.css" rel="stylesheet">
+    <style>
+        * { margin: 0; padding: 0; box-sizing: border-box; }
+        
+        body {
+            font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+            background: #1a1a1a;
+            color: #fff;
+            overflow: hidden;
+        }
+        
+        #cesiumContainer {
+            width: 100vw;
+            height: 100vh;
+        }
+        
+        .header {
+            position: absolute;
+            top: 0;
+            left: 0;
+            right: 0;
+            height: 60px;
+            background: linear-gradient(135deg, #0f4c75, #3282b8);
+            display: flex;
+            align-items: center;
+            justify-content: space-between;
+            padding: 0 20px;
+            z-index: 1000;
+            box-shadow: 0 2px 10px rgba(0,0,0,0.3);
+        }
+        
+        .header h1 {
+            font-size: 20px;
+            font-weight: 600;
+        }
+        
+        .header-right {
+            display: flex;
+            gap: 10px;
+            align-items: center;
+        }
+        
+        .status-indicator {
+            display: flex;
+            align-items: center;
+            gap: 5px;
+            background: rgba(255,255,255,0.1);
+            padding: 5px 10px;
+            border-radius: 15px;
+            font-size: 12px;
+        }
+        
+        .status-dot {
+            width: 8px;
+            height: 8px;
+            border-radius: 50%;
+            background: #4CAF50;
+            animation: pulse 2s infinite;
+        }
+        
+        @keyframes pulse {
+            0% { opacity: 1; }
+            50% { opacity: 0.5; }
+            100% { opacity: 1; }
+        }
+        
+        .control-panel {
+    position: absolute;
+    left: 20px;
+    top: 80px;
+    width: 320px;
+    max-height: calc(100vh - 100px); /* 限制最大高度 */
+    background: rgba(0, 0, 0, 0.85);
+    border-radius: 12px;
+    padding: 20px;
+    z-index: 1000;
+    backdrop-filter: blur(10px);
+    border: 1px solid rgba(255,255,255,0.1);
+    overflow-y: auto; /* 添加垂直滚动 */
+}
+
+/* 为滚动条添加样式 */
+.control-panel::-webkit-scrollbar {
+    width: 6px;
+}
+
+.control-panel::-webkit-scrollbar-track {
+    background: rgba(255, 255, 255, 0.1);
+    border-radius: 3px;
+}
+
+.control-panel::-webkit-scrollbar-thumb {
+    background: rgba(100, 181, 246, 0.6);
+    border-radius: 3px;
+}
+
+.control-panel::-webkit-scrollbar-thumb:hover {
+    background: rgba(100, 181, 246, 0.8);
+}
+        
+/* 地图样式按钮的特殊样式 */
+.map-style-button {
+    position: relative;
+    overflow: hidden;
+}
+
+.map-style-button.active {
+    background: linear-gradient(135deg, #4CAF50, #45a049) !important;
+    box-shadow: 0 2px 8px rgba(76, 175, 80, 0.4);
+}
+
+.map-style-button.active::before {
+    content: '✓';
+    position: absolute;
+    right: 8px;
+    top: 50%;
+    transform: translateY(-50%);
+    color: white;
+    font-weight: bold;
+}
+
+.map-style-button:not(.active):hover {
+    background: linear-gradient(135deg, #555, #666) !important;
+}
+
+        .panel-section {
+            margin-bottom: 20px;
+        }
+        
+        .panel-title {
+            font-size: 16px;
+            font-weight: 600;
+            margin-bottom: 15px;
+            color: #64b5f6;
+            border-bottom: 2px solid #64b5f6;
+            padding-bottom: 5px;
+        }
+        
+        .facility-item {
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            padding: 8px 12px;
+            margin: 5px 0;
+            background: rgba(255,255,255,0.05);
+            border-radius: 8px;
+            cursor: pointer;
+            transition: all 0.3s;
+            border-left: 3px solid transparent;
+        }
+        
+        .facility-item:hover {
+            background: rgba(255,255,255,0.1);
+            border-left-color: #64b5f6;
+        }
+        
+        .facility-name {
+            font-weight: 500;
+        }
+        
+        .facility-status {
+            font-size: 12px;
+            padding: 2px 8px;
+            border-radius: 10px;
+            background: #4CAF50;
+            color: white;
+        }
+        
+        .facility-status.warning {
+            background: #FF9800;
+        }
+        
+        .facility-status.danger {
+            background: #F44336;
+        }
+        
+        .control-button {
+            width: 100%;
+            padding: 10px;
+            margin: 5px 0;
+            background: linear-gradient(135deg, #667eea, #764ba2);
+            color: white;
+            border: none;
+            border-radius: 8px;
+            cursor: pointer;
+            font-size: 14px;
+            transition: all 0.3s;
+        }
+        
+        .control-button:hover {
+            transform: translateY(-2px);
+            box-shadow: 0 4px 12px rgba(102, 126, 234, 0.4);
+        }
+        
+        .data-panel {
+            position: absolute;
+            right: 20px;
+            top: 80px;
+            width: 300px;
+            background: rgba(0, 0, 0, 0.85);
+            border-radius: 12px;
+            padding: 20px;
+            z-index: 1000;
+            backdrop-filter: blur(10px);
+            border: 1px solid rgba(255,255,255,0.1);
+        }
+        
+        .data-item {
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            padding: 10px 0;
+            border-bottom: 1px solid rgba(255,255,255,0.1);
+        }
+        
+        .data-label {
+            color: #bbb;
+            font-size: 14px;
+        }
+        
+        .data-value {
+            font-size: 16px;
+            font-weight: 600;
+            color: #64b5f6;
+        }
+        
+        .alert-panel {
+            position: absolute;
+            bottom: 20px;
+            left: 20px;
+            right: 20px;
+            max-height: 150px;
+            overflow-y: auto;
+            background: rgba(244, 67, 54, 0.9);
+            border-radius: 8px;
+            padding: 15px;
+            z-index: 1000;
+            display: none;
+        }
+        
+        .alert-item {
+            display: flex;
+            align-items: center;
+            gap: 10px;
+            padding: 8px 0;
+            border-bottom: 1px solid rgba(255,255,255,0.2);
+        }
+        
+        .alert-icon {
+            font-size: 18px;
+        }
+        
+        .chart-container {
+            position: absolute;
+            bottom: 20px;
+            right: 20px;
+            width: 300px;
+            height: 200px;
+            background: rgba(0, 0, 0, 0.85);
+            border-radius: 12px;
+            padding: 15px;
+            backdrop-filter: blur(10px);
+            border: 1px solid rgba(255,255,255,0.1);
+        }
+        
+        .loading {
+            position: absolute;
+            top: 50%;
+            left: 50%;
+            transform: translate(-50%, -50%);
+            color: white;
+            font-size: 18px;
+            z-index: 2000;
+        }
+        
+        .facility-marker {
+            background: rgba(100, 181, 246, 0.9);
+            border: 2px solid white;
+            border-radius: 50%;
+            width: 12px;
+            height: 12px;
+        }
+        
+        .reservoir-marker {
+            background: rgba(33, 150, 243, 0.9);
+            border: 2px solid white;
+            border-radius: 50%;
+            width: 16px;
+            height: 16px;
+        }
+        
+        .gate-marker {
+            background: rgba(255, 152, 0, 0.9);
+            border: 2px solid white;
+            width: 12px;
+            height: 12px;
+        }
+    </style>
+</head>
+<body>
+    <div id="loadingIndicator" class="loading">正在加载曹娥江水利工程系统...</div>
+    
+    <div class="header">
+        <h1>🌊 曹娥江水利工程数字孪生管理系统</h1>
+        <div class="header-right">
+            <div class="status-indicator">
+                <div class="status-dot"></div>
+                <span>系统正常运行</span>
+            </div>
+            <div class="status-indicator">
+                <span id="currentTime"></span>
+            </div>
+        </div>
+    </div>
+    
+    <div id="cesiumContainer"></div>
+    
+    <div class="control-panel">
+    <div class="panel-section">
+    <div class="panel-title">🏗️ 水坝设施</div>
+    <div class="facility-item" onclick="focusOnDamStart()">
+        <div class="facility-name">水坝起点</div>
+        <div class="facility-status">正常</div>
+    </div>
+    <div class="facility-item" onclick="focusOnGate(1)">
+        <div class="facility-name">1号闸门</div>
+        <div class="facility-status">正常</div>
+    </div>
+    <div class="facility-item" onclick="focusOnGate(2)">
+        <div class="facility-name">2号闸门</div>
+        <div class="facility-status warning">维护中</div>
+    </div>
+    <div class="facility-item" onclick="focusOnGate(3)">
+        <div class="facility-name">3号闸门</div>
+        <div class="facility-status">正常</div>
+    </div>
+    <div class="facility-item" onclick="focusOnDamEnd()">
+        <div class="facility-name">水坝终点</div>
+        <div class="facility-status">正常</div>
+    </div>
+    <!-- 在控制面板的水坝设施部分添加 -->
+<div class="facility-item" onclick="focusOnSluiceGate()">
+    <div class="facility-name">水闸道</div>
+    <div class="facility-status">正常</div>
+</div>
+</div>
+    
+    <!-- 新增：地图样式控制 -->
+    <div class="panel-section">
+        <div class="panel-title">🗺️ 地图样式</div>
+        <button class="control-button map-style-button active" onclick="switchMapStyle('osm')" id="osmButton">
+            🌍 标准地图
+        </button>
+        <button class="control-button map-style-button" onclick="switchMapStyle('roads')" id="roadsButton">
+            🛣️ 道路地图
+        </button>
+        <button class="control-button map-style-button" onclick="switchMapStyle('light')" id="lightButton">
+            ☀️ 浅色地图
+        </button>
+        <button class="control-button map-style-button" onclick="switchMapStyle('dark')" id="darkButton">
+            🌙 深色地图
+        </button>
+        <div style="font-size: 12px; color: #888; margin-top: 5px;">
+            当前样式: <span id="currentMapStyle">标准地图</span>
+        </div>
+    </div>
+    
+    <div class="panel-section">
+        <div class="panel-title">🎛️ 系统控制</div>
+        <button class="control-button" onclick="showWaterFlow()">💧 显示水流方向</button>
+        <button class="control-button" onclick="toggleWaterLevel()">📊 切换水位显示</button>
+        <button class="control-button" onclick="simulateFlood()">⚠️ 模拟洪水场景</button>
+        <button class="control-button" onclick="generateReport()">📋 生成运行报告</button>
+    </div>
+    
+    <div class="panel-section">
+        <div class="panel-title">⚡ 性能控制</div>
+        <button class="control-button" onclick="togglePerformanceMode()" id="perfButton">🔥 节能模式</button>
+        <button class="control-button" onclick="pauseRendering()" id="pauseButton">⏸️ 暂停渲染</button>
+        <div style="font-size: 12px; color: #888; margin-top: 5px;">
+            帧率: <span id="fpsDisplay">30fps</span><br>
+            分辨率: <span id="resDisplay">80%</span>
+        </div>
+    </div>
+</div>
+    
+    <div class="data-panel">
+        <div class="panel-title">📊 实时数据</div>
+        <div class="data-item">
+            <div class="data-label">水库水位</div>
+            <div class="data-value" id="waterLevel">23.5m</div>
+        </div>
+        <div class="data-item">
+            <div class="data-label">入库流量</div>
+            <div class="data-value" id="inflow">145 m³/s</div>
+        </div>
+        <div class="data-item">
+            <div class="data-label">出库流量</div>
+            <div class="data-value" id="outflow">128 m³/s</div>
+        </div>
+        <div class="data-item">
+            <div class="data-label">闸门开度</div>
+            <div class="data-value" id="gateOpening">65%</div>
+        </div>
+        <div class="data-item">
+            <div class="data-label">水质状况</div>
+            <div class="data-value" id="waterQuality">优</div>
+        </div>
+        <div class="data-item">
+            <div class="data-label">降雨量</div>
+            <div class="data-value" id="rainfall">2.3mm</div>
+        </div>
+    </div>
+    
+    <div class="chart-container">
+        <div class="panel-title">📈 水位趋势</div>
+        <canvas id="waterChart" width="270" height="120"></canvas>
+    </div>
+    
+    <div class="alert-panel" id="alertPanel">
+        <div class="panel-title">⚠️ 系统警报</div>
+        <div class="alert-item">
+            <div class="alert-icon">🔧</div>
+            <div>2号闸站正在进行例行维护</div>
+        </div>
+    </div>
+
+    <script>
+        let viewer;
+        let waterEntities = [];
+        let isPerformanceMode = true;
+        let isPaused = false;
+        
+        // 切换性能模式
+        function togglePerformanceMode() {
+    isPerformanceMode = !isPerformanceMode;
+    const button = document.getElementById('perfButton');
+    
+    if (isPerformanceMode) {
+        // 节能模式 - 但保持基本显示
+        viewer.resolutionScale = 0.6;
+        viewer.targetFrameRate = 20;
+        viewer.scene.fog.enabled = false;
+        viewer.scene.skyAtmosphere.show = true;  // 保持大气效果
+        viewer.scene.sun.show = true;           // 保持太阳照明
+        viewer.scene.globe.enableLighting = false;  // 关闭复杂光照
+        button.textContent = '🔥 节能模式';
+        button.style.background = 'linear-gradient(135deg, #4CAF50, #45a049)';
+        console.log('节能模式：保持地球完整显示但降低光照复杂度');
+    } else {
+        // 正常模式
+        viewer.resolutionScale = 1;
+        viewer.targetFrameRate = 120;
+        viewer.scene.fog.enabled = false;
+        viewer.scene.skyAtmosphere.show = true;
+        viewer.scene.sun.show = true;
+        viewer.scene.globe.enableLighting = true;  // 启用完整光照
+        button.textContent = '⚡ 正常模式';
+        button.style.background = 'linear-gradient(135deg, #667eea, #764ba2)';
+        console.log('正常模式：完整地球显示和光照效果');
+    }
+    
+    document.getElementById('fpsDisplay').textContent = viewer.targetFrameRate + 'fps';
+    document.getElementById('resDisplay').textContent = Math.round(viewer.resolutionScale * 100) + '%';
+}
+        
+        // 暂停/恢复渲染
+        function pauseRendering() {
+            isPaused = !isPaused;
+            const button = document.getElementById('pauseButton');
+            
+            if (isPaused) {
+                viewer.scene.requestRenderMode = true;
+                viewer.scene.maximumRenderTimeChange = Infinity;
+                button.textContent = '▶️ 恢复渲染';
+                button.style.background = 'linear-gradient(135deg, #FF5722, #E64A19)';
+                console.log('已暂停渲染 - MacBook应该凉快了');
+            } else {
+                viewer.scene.requestRenderMode = true;  // 保持按需渲染
+                viewer.scene.maximumRenderTimeChange = undefined;
+                button.textContent = '⏸️ 暂停渲染';
+                button.style.background = 'linear-gradient(135deg, #667eea, #764ba2)';
+                console.log('已恢复渲染');
+            }
+        }
+        
+ // 曹娥江流域关键坐标点（基于实际图片布局调整）
+const locations = {
+    damStart: {lon: 120.7300000, lat: 30.2320000, name: '水闸道起点'}, // 西北端的水闸道
+    damEnd: {lon: 120.7485000, lat: 30.2225000, name: '水坝终点'},     // 东南端
+    
+    // 各个闸门沿大坝分布
+    gate1: {lon: 120.7360000, lat: 30.2300000, name: '1号闸门'},      // 靠近水闸道
+    gate2: {lon: 120.7407750, lat: 30.2272100, name: '2号闸门'},      // 大坝中心
+    gate3: {lon: 120.7455000, lat: 30.2244000, name: '3号闸门'},      // 向东南方向
+    
+    // 水坝主体线段
+    damLine: [
+        {lon: 120.7330000, lat: 30.2320000}, // 水闸道起点
+        {lon: 120.7360000, lat: 30.2300000}, // 1号闸门
+        {lon: 120.7407750, lat: 30.2272100}, // 2号闸门（中心）
+        {lon: 120.7455000, lat: 30.2244000}, // 3号闸门  
+        {lon: 120.7485000, lat: 30.2225000}  // 终点
+    ],
+    
+    // 水库位置（在水闸道附近的上游）
+    reservoir: {lon: 120.7320000, lat: 30.2330000, name: '曹娥江水库'},
+    
+    // 新增：水闸道的具体位置
+    sluiceGate: {lon: 120.7335000, lat: 30.2315000, name: '水闸道'}
+};
+        
+        // 初始化系统
+        function initializeSystem() {
+    try {
+        // 设置Token
+        Cesium.Ion.defaultAccessToken = 'eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJqdGkiOiJlMmI3ZmI1MS0xODAwLTRkYmUtOGViOS1kZDc0MmM3MTVkZmMiLCJpZCI6MzE0NDA5LCJpYXQiOjE3NTA1NzMwMTF9.MUVohrn9eYr3zuvFoAsZEHldc5-NnivhUEhsLGhrxDM';
+        
+        viewer = new Cesium.Viewer('cesiumContainer', {
+            terrainProvider: new Cesium.EllipsoidTerrainProvider(),
+            homeButton: false,
+            sceneModePicker: false,
+            baseLayerPicker: false,
+            navigationHelpButton: false,
+            animation: false,
+            timeline: false,
+            fullscreenButton: false,
+            vrButton: false,
+            geocoder: false,
+            infoBox: true,
+            selectionIndicator: true,
+            imageryProvider: false,  // 先设置为false
+            requestRenderMode: true,
+            maximumRenderTimeChange: undefined
+        });
+        
+        // 默认加载OpenStreetMap标准地图
+        viewer.imageryLayers.addImageryProvider(new Cesium.UrlTemplateImageryProvider({
+            url: 'https://tile.openstreetmap.org/{z}/{x}/{y}.png',
+            maximumLevel: 19,
+            credit: '© OpenStreetMap contributors'
+        }));
+        console.log('✅ 默认加载OpenStreetMap标准地图');
+        
+        // 性能优化设置
+        viewer.scene.debugShowFramesPerSecond = false;
+        viewer.scene.fog.enabled = false;
+        viewer.scene.skyAtmosphere.show = true;
+        viewer.scene.sun.show = true;
+        viewer.scene.moon.show = false;
+        viewer.scene.skyBox.show = true;
+        viewer.scene.backgroundColor = Cesium.Color.fromCssColorString('#0a0a0a');
+        viewer.scene.globe.enableLighting = true;
+        viewer.scene.globe.dynamicAtmosphereLighting = true;
+        viewer.scene.postProcessStages.fxaa.enabled = false;
+        viewer.resolutionScale = 0.8;
+        viewer.targetFrameRate = 30;
+        
+        console.log('✅ 已启用优化模式');
+        console.log('分辨率:', (viewer.resolutionScale * 100) + '%');
+        console.log('目标帧率:', viewer.targetFrameRate + 'fps');
+        
+        // 设置初始视角
+        // 在 initializeSystem() 函数中修改初始视角
+viewer.camera.setView({
+    destination: Cesium.Cartesian3.fromDegrees(120.7407750, 30.2272100, 8000), // 使用实际大坝中心
+    orientation: {
+        heading: Cesium.Math.toRadians(0),
+        pitch: Cesium.Math.toRadians(-45),
+        roll: 0.0
+    }
+});
+        
+        // 创建设施
+        createWaterFacilities();
+        createRiver();
+        startDataUpdate();
+        drawWaterChart();
+        
+        // 初始化地图样式控件
+        setTimeout(() => {
+            const osmButton = document.getElementById('osmButton');
+            if (osmButton) {
+                osmButton.classList.add('active');
+            }
+            
+            const currentStyleElement = document.getElementById('currentMapStyle');
+            if (currentStyleElement) {
+                currentStyleElement.textContent = '标准地图';
+            }
+        }, 1000);
+        
+        document.getElementById('loadingIndicator').style.display = 'none';
+        console.log('✅ 曹娥江水利工程系统初始化成功！');
+        console.log('🗺️ 4种不同地图样式已准备就绪');
+        console.log('🏗️ 水库模型现在保持真实世界固定大小');
+        
+    } catch (error) {
+        console.error('❌ 系统初始化失败:', error);
+        document.getElementById('loadingIndicator').innerHTML = 
+            '系统加载失败，请检查网络连接<br><small>' + error.message + '</small>';
+    }
+}
+
+function switchMapStyle(style) {
+    // 清除现有图层
+    viewer.imageryLayers.removeAll();
+    
+    // 更新按钮状态
+    document.querySelectorAll('.map-style-button').forEach(btn => {
+        btn.classList.remove('active');
+    });
+    
+    let styleName = '';
+    let buttonId = '';
+    
+    switch(style) {
+        case 'osm':
+            // OpenStreetMap 标准样式（真正的OSM）
+            viewer.imageryLayers.addImageryProvider(new Cesium.UrlTemplateImageryProvider({
+                url: 'https://tile.openstreetmap.org/{z}/{x}/{y}.png',
+                maximumLevel: 19,
+                credit: '© OpenStreetMap contributors'
+            }));
+            styleName = '标准地图';
+            buttonId = 'osmButton';
+            console.log('✅ 切换到OpenStreetMap标准样式');
+            break;
+            
+        case 'roads':
+            // Bing Maps 道路图（明显不同的样式）
+            try {
+                viewer.imageryLayers.addImageryProvider(new Cesium.IonImageryProvider({ 
+                    assetId: 2  // Bing Maps Roads
+                }));
+                styleName = '道路地图';
+                buttonId = 'roadsButton';
+                console.log('✅ 切换到Bing Maps道路图');
+            } catch (error) {
+                // 如果Bing Maps不可用，使用替代的道路样式
+                viewer.imageryLayers.addImageryProvider(new Cesium.UrlTemplateImageryProvider({
+                    url: 'https://cartodb-basemaps-a.global.ssl.fastly.net/rastertiles/voyager/{z}/{x}/{y}.png',
+                    maximumLevel: 18,
+                    credit: '© CartoDB, © OpenStreetMap contributors'
+                }));
+                styleName = '道路地图';
+                buttonId = 'roadsButton';
+                console.log('✅ 使用CartoDB Voyager道路样式');
+            }
+            break;
+            
+        case 'light':
+            // CartoDB 浅色地图
+            viewer.imageryLayers.addImageryProvider(new Cesium.UrlTemplateImageryProvider({
+                url: 'https://cartodb-basemaps-a.global.ssl.fastly.net/light_all/{z}/{x}/{y}.png',
+                maximumLevel: 18,
+                credit: '© CartoDB, © OpenStreetMap contributors'
+            }));
+            styleName = '浅色地图';
+            buttonId = 'lightButton';
+            console.log('✅ 切换到CartoDB浅色地图');
+            break;
+            
+        case 'dark':
+            // CartoDB 深色地图
+            viewer.imageryLayers.addImageryProvider(new Cesium.UrlTemplateImageryProvider({
+                url: 'https://cartodb-basemaps-a.global.ssl.fastly.net/dark_all/{z}/{x}/{y}.png',
+                maximumLevel: 18,
+                credit: '© CartoDB, © OpenStreetMap contributors'
+            }));
+            styleName = '深色地图';
+            buttonId = 'darkButton';
+            console.log('✅ 切换到CartoDB深色地图');
+            break;
+            
+        default:
+            // 默认使用真正的OpenStreetMap
+            viewer.imageryLayers.addImageryProvider(new Cesium.UrlTemplateImageryProvider({
+                url: 'https://tile.openstreetmap.org/{z}/{x}/{y}.png',
+                maximumLevel: 19,
+                credit: '© OpenStreetMap contributors'
+            }));
+            styleName = '标准地图';
+            buttonId = 'osmButton';
+    }
+    
+    // 更新UI状态
+    if (buttonId) {
+        document.getElementById(buttonId).classList.add('active');
+    }
+    
+    // 更新当前样式显示
+    const currentStyleElement = document.getElementById('currentMapStyle');
+    if (currentStyleElement) {
+        currentStyleElement.textContent = styleName;
+    }
+    
+    // 显示切换成功提示
+    showMapStyleNotification(styleName);
+}
+
+function showMapStyleNotification(styleName) {
+    const notification = document.createElement('div');
+    notification.style.cssText = `
+        position: fixed;
+        top: 80px;
+        right: 340px;
+        background: rgba(76, 175, 80, 0.9);
+        color: white;
+        padding: 10px 15px;
+        border-radius: 8px;
+        font-size: 14px;
+        z-index: 2000;
+        transition: all 0.3s ease;
+        backdrop-filter: blur(10px);
+    `;
+    notification.textContent = `✅ 已切换到${styleName}`;
+    document.body.appendChild(notification);
+    
+    setTimeout(() => {
+        notification.style.opacity = '0';
+        notification.style.transform = 'translateY(-20px)';
+        setTimeout(() => {
+            if (document.body.contains(notification)) {
+                document.body.removeChild(notification);
+            }
+        }, 300);
+    }, 2000);
+}        
+
+        // 创建水利设施
+        // 改进的聚焦到闸站函数
+function focusOnGate(gateNum) {
+    const gates = [locations.gate1, locations.gate2, locations.gate3];
+    const gate = gates[gateNum - 1];
+    
+    console.log(`点击了${gateNum}号闸站，目标坐标: 经度${gate.lon}, 纬度${gate.lat}`);
+    
+    if (gateNum === 1) {
+        // 先检查模型位置
+        const modelPos = checkModelPosition();
+        
+        if (modelPos) {
+            console.log('使用模型实际位置进行定位...');
+            
+            // 优化后的定位策略：根据当前缩放级别自动调整观察距离
+            const currentHeight = viewer.camera.positionCartographic.height;
+            const optimalHeight = Math.max(150, Math.min(400, currentHeight * 0.3));
+            
+            const offsetDistance = 0.002; // 约200米的偏移
+            viewer.camera.flyTo({
+                destination: Cesium.Cartesian3.fromDegrees(
+                    modelPos.longitude - offsetDistance,  // 向西偏移
+                    modelPos.latitude - offsetDistance,   // 向南偏移
+                    optimalHeight  // 动态调整高度
+                ),
+                orientation: {
+                    heading: Cesium.Math.toRadians(45),   // 东北方向观察
+                    pitch: Cesium.Math.toRadians(-30),    // 30度俯角
+                    roll: 0.0
+                },
+                duration: 3.0
+            });
+            
+            // 检查定位效果，如果模型还是不明显，再次调整
+            setTimeout(() => {
+                console.log('检查模型可见性...');
+                const distance = Cesium.Cartesian3.distance(
+                    viewer.camera.position, 
+                    Cesium.Cartesian3.fromDegrees(modelPos.longitude, modelPos.latitude, 0)
+                );
+                
+                if (distance > 400) {
+                    console.log('距离较远，进行近距离观察...');
+                    viewer.camera.flyTo({
+                        destination: Cesium.Cartesian3.fromDegrees(
+                            modelPos.longitude - 0.001,
+                            modelPos.latitude - 0.001,
+                            100  // 更近的观察
+                        ),
+                        orientation: {
+                            heading: Cesium.Math.toRadians(30),
+                            pitch: Cesium.Math.toRadians(-25),
+                            roll: 0.0
+                        },
+                        duration: 2.0
+                    });
+                }
+            }, 3500);
+            
+        } else {
+            console.log('未找到模型，使用预设坐标定位...');
+            viewer.camera.flyTo({
+                destination: Cesium.Cartesian3.fromDegrees(
+                    gate.lon - 0.002, 
+                    gate.lat - 0.002, 
+                    200
+                ),
+                orientation: {
+                    heading: Cesium.Math.toRadians(45),
+                    pitch: Cesium.Math.toRadians(-35),
+                    roll: 0.0
+                },
+                duration: 3.0
+            });
+        }
+        
+        // 飞行完成后输出调试信息
+        setTimeout(() => {
+            debugCameraPosition();
+            checkModelPosition();
+            
+            const cameraPos = viewer.camera.position;
+            const modelEntity = viewer.entities.values.find(entity => 
+                entity.model && entity.model.uri && entity.model.uri.getValue().includes('test.glb')
+            );
+            
+            if (modelEntity) {
+                const modelPos = modelEntity.position.getValue();
+                const distance = Cesium.Cartesian3.distance(cameraPos, modelPos);
+                console.log(`✅ 最终相机到模型距离: ${distance.toFixed(2)}米`);
+                console.log('🎯 模型定位完成！');
+            }
+        }, 4000);
+        
+    } else {
+        // 其他闸站保持原有逻辑
+        viewer.camera.flyTo({
+            destination: Cesium.Cartesian3.fromDegrees(gate.lon, gate.lat, 1000),
+            duration: 2.0
+        });
+    }
+}
+
+// 水坝样式预设
+const DAM_STYLES = {
+    // 主体大坝样式
+    mainDam: {
+        color: Cesium.Color.fromCssColorString('#2E4057'),     // 深蓝灰色
+        silhouetteColor: Cesium.Color.CYAN,                    // 青色轮廓
+        silhouetteSize: 2,
+        labelText: '曹娥江大坝主体',
+        labelIcon: '🏗️',
+        labelFont: '16pt sans-serif',
+        labelBackgroundColor: 'rgba(70,130,180,0.9)',
+        heightOffset: 5,
+        shadows: true
+    },
+    
+    // 闸门样式
+    gate: {
+        color: Cesium.Color.fromCssColorString('#FF6B35'),     // 橙红色
+        silhouetteColor: Cesium.Color.YELLOW,                  // 黄色轮廓
+        silhouetteSize: 1,
+        labelText: '水闸设施',
+        labelIcon: '🚪',
+        labelFont: '14pt sans-serif',
+        labelBackgroundColor: 'rgba(255,107,53,0.9)',
+        heightOffset: 2,
+        shadows: true
+    },
+    
+    // 水库样式
+    reservoir: {
+        color: Cesium.Color.fromCssColorString('#1E88E5'),     // 蓝色
+        silhouetteColor: Cesium.Color.LIGHTBLUE,               // 浅蓝轮廓
+        silhouetteSize: 3,
+        labelText: '水库设施',
+        labelIcon: '🏞️',
+        labelFont: '14pt sans-serif',
+        labelBackgroundColor: 'rgba(33,150,243,0.9)',
+        heightOffset: 0,
+        shadows: true
+    },
+    
+    // 监测设备样式
+    monitoring: {
+        color: Cesium.Color.fromCssColorString('#4CAF50'),     // 绿色
+        silhouetteColor: Cesium.Color.LIME,                    // 柠檬绿轮廓
+        silhouetteSize: 1,
+        labelText: '监测设备',
+        labelIcon: '📡',
+        labelFont: '12pt sans-serif',
+        labelBackgroundColor: 'rgba(76,175,80,0.9)',
+        heightOffset: 10,
+        shadows: false
+    },
+    
+    // 发电设施样式
+    powerPlant: {
+        color: Cesium.Color.fromCssColorString('#9C27B0'),     // 紫色
+        silhouetteColor: Cesium.Color.MAGENTA,                 // 洋红轮廓
+        silhouetteSize: 2,
+        labelText: '发电设施',
+        labelIcon: '⚡',
+        labelFont: '14pt sans-serif',
+        labelBackgroundColor: 'rgba(156,39,176,0.9)',
+        heightOffset: 8,
+        shadows: true
+    }
+};
+
+// 改进的模型创建函数 - 增加模型大小和可见性
+// 创建水利设施
+function createWaterFacilities() {
+   // 1. 创建水坝主体线段
+   const damPositions = locations.damLine.map(point => 
+       Cesium.Cartesian3.fromDegrees(point.lon, point.lat)
+   );
+
+// 新增：创建水闸道设施
+    viewer.entities.add({
+        position: Cesium.Cartesian3.fromDegrees(locations.sluiceGate.lon, locations.sluiceGate.lat),
+        point: {
+            pixelSize: 22,
+            color: Cesium.Color.BLUE,
+            outlineColor: Cesium.Color.WHITE,
+            outlineWidth: 3,
+            heightReference: Cesium.HeightReference.CLAMP_TO_GROUND
+        },
+        label: {
+            text: '🌊 ' + locations.sluiceGate.name,
+            font: '14pt sans-serif',
+            pixelOffset: new Cesium.Cartesian2(0, -50),
+            fillColor: Cesium.Color.WHITE,
+            outlineColor: Cesium.Color.BLACK,
+            outlineWidth: 2,
+            style: Cesium.LabelStyle.FILL_AND_OUTLINE,
+            backgroundColor: Cesium.Color.fromCssColorString('rgba(33,150,243,0.8)'),
+            backgroundPadding: new Cesium.Cartesian2(12, 6)
+        },
+        // 水闸道结构
+        box: {
+            dimensions: new Cesium.Cartesian3(80, 40, 30),
+            material: Cesium.Color.BLUE.withAlpha(0.8),
+            outline: true,
+            outlineColor: Cesium.Color.DARKBLUE,
+            heightReference: Cesium.HeightReference.CLAMP_TO_GROUND
+        },
+        // 水闸道操作区域
+        ellipse: {
+            semiMinorAxis: 120,
+            semiMajorAxis: 180,
+            material: Cesium.Color.BLUE.withAlpha(0.3),
+            outline: true,
+            outlineColor: Cesium.Color.BLUE,
+            height: 0,
+            heightReference: Cesium.HeightReference.CLAMP_TO_GROUND
+        }
+    });
+
+
+
+   viewer.entities.add({
+       polyline: {
+           positions: damPositions,
+           width: 15,
+           material: new Cesium.PolylineGlowMaterialProperty({
+               glowPower: 0.6,
+               color: Cesium.Color.LIGHTGRAY
+           }),
+           clampToGround: true,
+           outline: true,
+           outlineColor: Cesium.Color.DARKGRAY
+       },
+       name: '曹娥江水坝主体',
+       description: '连接各个闸门的水坝主体结构'
+   });
+
+   // 2. 创建水坝起点标记
+   viewer.entities.add({
+       position: Cesium.Cartesian3.fromDegrees(locations.damStart.lon, locations.damStart.lat),
+       point: {
+           pixelSize: 20,
+           color: Cesium.Color.RED,
+           outlineColor: Cesium.Color.WHITE,
+           outlineWidth: 3,
+           heightReference: Cesium.HeightReference.CLAMP_TO_GROUND
+       },
+       label: {
+           text: '🏁 ' + locations.damStart.name,
+           font: '14pt sans-serif',
+           pixelOffset: new Cesium.Cartesian2(0, -50),
+           fillColor: Cesium.Color.WHITE,
+           outlineColor: Cesium.Color.BLACK,
+           outlineWidth: 2,
+           style: Cesium.LabelStyle.FILL_AND_OUTLINE,
+           backgroundColor: Cesium.Color.fromCssColorString('rgba(255,0,0,0.8)'),
+           backgroundPadding: new Cesium.Cartesian2(12, 6)
+       },
+       // 添加起点区域标记
+       ellipse: {
+           semiMinorAxis: 100,
+           semiMajorAxis: 150,
+           material: Cesium.Color.RED.withAlpha(0.3),
+           outline: true,
+           outlineColor: Cesium.Color.RED,
+           height: 0,
+           heightReference: Cesium.HeightReference.CLAMP_TO_GROUND
+       }
+   });
+
+   // 3. 创建水坝终点标记
+   viewer.entities.add({
+       position: Cesium.Cartesian3.fromDegrees(locations.damEnd.lon, locations.damEnd.lat),
+       point: {
+           pixelSize: 20,
+           color: Cesium.Color.GREEN,
+           outlineColor: Cesium.Color.WHITE,
+           outlineWidth: 3,
+           heightReference: Cesium.HeightReference.CLAMP_TO_GROUND
+       },
+       label: {
+           text: '🏁 ' + locations.damEnd.name,
+           font: '14pt sans-serif',
+           pixelOffset: new Cesium.Cartesian2(0, -50),
+           fillColor: Cesium.Color.WHITE,
+           outlineColor: Cesium.Color.BLACK,
+           outlineWidth: 2,
+           style: Cesium.LabelStyle.FILL_AND_OUTLINE,
+           backgroundColor: Cesium.Color.fromCssColorString('rgba(0,255,0,0.8)'),
+           backgroundPadding: new Cesium.Cartesian2(12, 6)
+       },
+       // 添加终点区域标记
+       ellipse: {
+           semiMinorAxis: 100,
+           semiMajorAxis: 150,
+           material: Cesium.Color.GREEN.withAlpha(0.3),
+           outline: true,
+           outlineColor: Cesium.Color.GREEN,
+           height: 0,
+           heightReference: Cesium.HeightReference.CLAMP_TO_GROUND
+       }
+   });
+
+   // 4. 创建1号闸门（改为普通点标记，与其他闸门保持一致）
+   viewer.entities.add({
+       position: Cesium.Cartesian3.fromDegrees(locations.gate1.lon, locations.gate1.lat),
+       point: {
+           pixelSize: 18,
+           color: Cesium.Color.ORANGE,
+           outlineColor: Cesium.Color.WHITE,
+           outlineWidth: 3,
+           heightReference: Cesium.HeightReference.CLAMP_TO_GROUND
+       },
+       label: {
+           text: '🚪 1号闸门',
+           font: '14pt sans-serif',
+           pixelOffset: new Cesium.Cartesian2(0, -45),
+           fillColor: Cesium.Color.WHITE,
+           outlineColor: Cesium.Color.BLACK,
+           outlineWidth: 2,
+           style: Cesium.LabelStyle.FILL_AND_OUTLINE,
+           backgroundColor: Cesium.Color.fromCssColorString('rgba(255,152,0,0.8)'),
+           backgroundPadding: new Cesium.Cartesian2(10, 5)
+       },
+       // 1号闸门结构
+       box: {
+           dimensions: new Cesium.Cartesian3(70, 35, 45),
+           material: Cesium.Color.ORANGE.withAlpha(0.8),
+           outline: true,
+           outlineColor: Cesium.Color.DARKORANGE,
+           heightReference: Cesium.HeightReference.CLAMP_TO_GROUND
+       },
+       // 闸门操作区域
+       rectangle: {
+           coordinates: Cesium.Rectangle.fromDegrees(
+               locations.gate1.lon - 0.001, locations.gate1.lat - 0.0005,
+               locations.gate1.lon + 0.001, locations.gate1.lat + 0.0005
+           ),
+           material: Cesium.Color.ORANGE.withAlpha(0.3),
+           outline: true,
+           outlineColor: Cesium.Color.ORANGE,
+           height: 0,
+           heightReference: Cesium.HeightReference.CLAMP_TO_GROUND
+       }
+   });
+
+   console.log('✅ 1号闸门已创建（普通模型）');
+
+   // 5. 创建2号闸门
+   viewer.entities.add({
+       position: Cesium.Cartesian3.fromDegrees(locations.gate2.lon, locations.gate2.lat),
+       point: {
+           pixelSize: 18,
+           color: Cesium.Color.YELLOW,
+           outlineColor: Cesium.Color.WHITE,
+           outlineWidth: 3,
+           heightReference: Cesium.HeightReference.CLAMP_TO_GROUND
+       },
+       label: {
+           text: '🚪 2号闸门',
+           font: '14pt sans-serif',
+           pixelOffset: new Cesium.Cartesian2(0, -45),
+           fillColor: Cesium.Color.WHITE,
+           outlineColor: Cesium.Color.BLACK,
+           outlineWidth: 2,
+           style: Cesium.LabelStyle.FILL_AND_OUTLINE,
+           backgroundColor: Cesium.Color.fromCssColorString('rgba(255,193,7,0.8)'),
+           backgroundPadding: new Cesium.Cartesian2(10, 5)
+       },
+       // 2号闸门结构
+       box: {
+           dimensions: new Cesium.Cartesian3(60, 30, 40),
+           material: Cesium.Color.YELLOW.withAlpha(0.8),
+           outline: true,
+           outlineColor: Cesium.Color.ORANGE,
+           heightReference: Cesium.HeightReference.CLAMP_TO_GROUND
+       },
+       // 闸门操作区域
+       rectangle: {
+           coordinates: Cesium.Rectangle.fromDegrees(
+               locations.gate2.lon - 0.001, locations.gate2.lat - 0.0005,
+               locations.gate2.lon + 0.001, locations.gate2.lat + 0.0005
+           ),
+           material: Cesium.Color.YELLOW.withAlpha(0.3),
+           outline: true,
+           outlineColor: Cesium.Color.YELLOW,
+           height: 0,
+           heightReference: Cesium.HeightReference.CLAMP_TO_GROUND
+       }
+   });
+
+   // 6. 创建3号闸门
+   viewer.entities.add({
+       position: Cesium.Cartesian3.fromDegrees(locations.gate3.lon, locations.gate3.lat),
+       point: {
+           pixelSize: 18,
+           color: Cesium.Color.CYAN,
+           outlineColor: Cesium.Color.WHITE,
+           outlineWidth: 3,
+           heightReference: Cesium.HeightReference.CLAMP_TO_GROUND
+       },
+       label: {
+           text: '🚪 3号闸门',
+           font: '14pt sans-serif',
+           pixelOffset: new Cesium.Cartesian2(0, -45),
+           fillColor: Cesium.Color.WHITE,
+           outlineColor: Cesium.Color.BLACK,
+           outlineWidth: 2,
+           style: Cesium.LabelStyle.FILL_AND_OUTLINE,
+           backgroundColor: Cesium.Color.fromCssColorString('rgba(0,188,212,0.8)'),
+           backgroundPadding: new Cesium.Cartesian2(10, 5)
+       },
+       // 3号闸门结构
+       cylinder: {
+           length: 50,
+           topRadius: 25,
+           bottomRadius: 25,
+           material: Cesium.Color.CYAN.withAlpha(0.8),
+           outline: true,
+           outlineColor: Cesium.Color.BLUE,
+           heightReference: Cesium.HeightReference.CLAMP_TO_GROUND
+       },
+       // 闸门操作区域
+       rectangle: {
+           coordinates: Cesium.Rectangle.fromDegrees(
+               locations.gate3.lon - 0.001, locations.gate3.lat - 0.0005,
+               locations.gate3.lon + 0.001, locations.gate3.lat + 0.0005
+           ),
+           material: Cesium.Color.CYAN.withAlpha(0.3),
+           outline: true,
+           outlineColor: Cesium.Color.CYAN,
+           height: 0,
+           heightReference: Cesium.HeightReference.CLAMP_TO_GROUND
+       }
+   });
+
+   // 7. 创建水库（可选，如果需要保留）
+   if (locations.reservoir) {
+       viewer.entities.add({
+           position: Cesium.Cartesian3.fromDegrees(locations.reservoir.lon, locations.reservoir.lat),
+           point: {
+               pixelSize: 16,
+               color: Cesium.Color.BLUE,
+               outlineColor: Cesium.Color.WHITE,
+               outlineWidth: 2,
+               heightReference: Cesium.HeightReference.CLAMP_TO_GROUND
+           },
+           label: {
+               text: '🏞️ ' + locations.reservoir.name,
+               font: '12pt sans-serif',
+               pixelOffset: new Cesium.Cartesian2(0, -40),
+               fillColor: Cesium.Color.WHITE,
+               outlineColor: Cesium.Color.BLACK,
+               outlineWidth: 1,
+               style: Cesium.LabelStyle.FILL_AND_OUTLINE,
+               backgroundColor: Cesium.Color.fromCssColorString('rgba(33,150,243,0.7)'),
+               backgroundPadding: new Cesium.Cartesian2(8, 4)
+           },
+           ellipse: {
+               semiMinorAxis: 300,
+               semiMajorAxis: 500,
+               material: Cesium.Color.BLUE.withAlpha(0.4),
+               outline: true,
+               outlineColor: Cesium.Color.BLUE,
+               height: 0,
+               heightReference: Cesium.HeightReference.CLAMP_TO_GROUND
+           }
+       });
+   }
+
+   // 在 createWaterFacilities() 函数中更新防护区域
+const damProtectionArea = [
+    120.7150000, 30.2380000,  // 西北角
+    120.7665500, 30.2320000,  // 东北角  
+    120.7665500, 30.2150000,  // 东南角
+    120.7150000, 30.2120000   // 西南角
+];
+
+   viewer.entities.add({
+       polygon: {
+           hierarchy: Cesium.Cartesian3.fromDegreesArray(damProtectionArea),
+           material: Cesium.Color.LIGHTBLUE.withAlpha(0.2),
+           outline: true,
+           outlineColor: Cesium.Color.BLUE.withAlpha(0.6),
+           height: 0,
+           heightReference: Cesium.HeightReference.CLAMP_TO_GROUND
+       },
+       name: '水坝防护区域'
+   });
+
+// 9. 使用增强版函数放置bigdad.glb大坝模型
+try {
+    const startPoint = Cesium.Cartesian3.fromDegrees(locations.damStart.lon, locations.damStart.lat);
+    const endPoint = Cesium.Cartesian3.fromDegrees(locations.damEnd.lon, locations.damEnd.lat);
+    const damLength = Cesium.Cartesian3.distance(startPoint, endPoint);
+    const scaleRatio = Math.max(damLength / 100, 50.0);
+    
+    // 使用主体大坝样式
+    const damModelEntity = placeGLBBetweenPoints(
+        locations.damStart.lon,
+        locations.damStart.lat,
+        locations.damEnd.lon,
+        locations.damEnd.lat,
+        './bigdad.glb',
+        scaleRatio,
+        0.5,
+        90,                        
+        DAM_STYLES.mainDam       // 使用主体大坝样式
+    );
+    
+    console.log('✅ 大坝主体模型已放置，使用专业水坝样式');
+
+} catch (error) {
+    console.error('❌ 放置大坝模型失败:', error);
+}
+
+console.log('✅ 曹娥江线性水坝设施创建完成');
+console.log('📍 水坝起点:', locations.damStart.name);
+console.log('📍 水坝终点:', locations.damEnd.name);
+console.log('🏗️ 使用placeGLBBetweenPoints放置bigdad.glb大坝模型');
+console.log('🚪 闸门数量: 3个 (全部使用几何体)');
+console.log('🎯 已启用模块化GLB放置功能');
+}
+        
+// 聚焦到水坝起点
+function focusOnDamStart() {
+    viewer.camera.flyTo({
+        destination: Cesium.Cartesian3.fromDegrees(
+            locations.damStart.lon, 
+            locations.damStart.lat, 
+            1000
+        ),
+        duration: 2.0
+    });
+}
+
+// 聚焦到水坝终点
+function focusOnDamEnd() {
+    viewer.camera.flyTo({
+        destination: Cesium.Cartesian3.fromDegrees(
+            locations.damEnd.lon, 
+            locations.damEnd.lat, 
+            1000
+        ),
+        duration: 2.0
+    });
+}
+
+// 添加聚焦到水闸道的功能
+function focusOnSluiceGate() {
+    focusOnTarget(locations.sluiceGate.lon, locations.sluiceGate.lat, '水闸道', 300);
+}
+
+// 查看整个水坝
+function viewEntireDam() {
+    const rectangle = Cesium.Rectangle.fromDegrees(
+        locations.damStart.lon - 0.01,
+        locations.damEnd.lat - 0.01,
+        locations.damEnd.lon + 0.01,
+        locations.damStart.lat + 0.01
+    );
+    
+    viewer.camera.flyTo({
+        destination: rectangle,
+        duration: 3.0
+    });
+}
+
+// 添加页面加载时的CSS注入
+function addControlPanelStyles() {
+    const additionalCSS = `
+        .control-panel {
+            max-height: calc(100vh - 100px) !important;
+            overflow-y: auto !important;
+        }
+        
+        .control-panel::-webkit-scrollbar {
+            width: 6px;
+        }
+        
+        .control-panel::-webkit-scrollbar-track {
+            background: rgba(255, 255, 255, 0.1);
+            border-radius: 3px;
+        }
+        
+        .control-panel::-webkit-scrollbar-thumb {
+            background: rgba(100, 181, 246, 0.6);
+            border-radius: 3px;
+        }
+        
+        .control-panel::-webkit-scrollbar-thumb:hover {
+            background: rgba(100, 181, 246, 0.8);
+        }
+        
+        .map-style-button {
+            position: relative;
+            overflow: hidden;
+        }
+        
+        .map-style-button.active {
+            background: linear-gradient(135deg, #4CAF50, #45a049) !important;
+            box-shadow: 0 2px 8px rgba(76, 175, 80, 0.4);
+        }
+        
+        .map-style-button.active::before {
+            content: '✓';
+            position: absolute;
+            right: 8px;
+            top: 50%;
+            transform: translateY(-50%);
+            color: white;
+            font-weight: bold;
+        }
+        
+        .map-style-button:not(.active):hover {
+            background: linear-gradient(135deg, #555, #666) !important;
+        }
+    `;
+    
+    const style = document.createElement('style');
+    style.textContent = additionalCSS;
+    document.head.appendChild(style);
+    
+    console.log('✅ 控制面板样式已修复 - 现在可以滚动查看所有按钮');
+}
+
+// 在页面加载时添加样式修复
+window.addEventListener('DOMContentLoaded', () => {
+    addControlPanelStyles();
+});
+
+        // 创建河流
+        function createRiver() {
+            const riverPositions = locations.damLine.map(point => 
+                Cesium.Cartesian3.fromDegrees(point.lon, point.lat)
+            );
+            
+            viewer.entities.add({
+                polyline: {
+                    positions: riverPositions,
+                    width: 8,
+                    material: new Cesium.PolylineGlowMaterialProperty({
+                        glowPower: 0.3,
+                        color: Cesium.Color.CYAN
+                    }),
+                    clampToGround: true
+                }
+            });
+        }
+        
+        // 显示水流方向
+        function showWaterFlow() {
+            // 清除之前的水流箭头
+            waterEntities.forEach(entity => viewer.entities.remove(entity));
+            waterEntities = [];
+            
+            // 创建水流箭头
+            for (let i = 0; i < locations.damLine.length - 1; i++) {
+                const start = locations.damLine[i];
+                const end = locations.damLine[i + 1];
+                const mid = {
+                    lon: (start.lon + end.lon) / 2,
+                    lat: (start.lat + end.lat) / 2
+                };
+                
+                const arrow = viewer.entities.add({
+                    position: Cesium.Cartesian3.fromDegrees(mid.lon, mid.lat, 10),
+                    point: {
+                        pixelSize: 8,
+                        color: Cesium.Color.LIGHTBLUE,
+                        outlineColor: Cesium.Color.BLUE,
+                        outlineWidth: 1
+                    },
+                    label: {
+                        text: '→',
+                        font: '20pt sans-serif',
+                        fillColor: Cesium.Color.CYAN,
+                        outlineColor: Cesium.Color.BLUE,
+                        outlineWidth: 1,
+                        style: Cesium.LabelStyle.FILL_AND_OUTLINE
+                    }
+                });
+                
+                waterEntities.push(arrow);
+            }
+        }
+        
+        // 切换水位显示
+        function toggleWaterLevel() {
+            showingWaterLevel = !showingWaterLevel;
+            
+            if (showingWaterLevel) {
+                // 显示水位区域
+                const waterArea = viewer.entities.add({
+                    polygon: {
+                        hierarchy: Cesium.Cartesian3.fromDegreesArray([
+                            120.86, 29.85,
+                            120.87, 29.85,
+                            120.88, 29.84,
+                            120.89, 29.83,
+                            120.90, 29.82,
+                            120.91, 29.81,
+                            120.92, 29.80,
+                            120.93, 29.79,
+                            120.94, 29.78,
+                            120.95, 29.77,
+                            120.96, 29.76,
+                            120.95, 29.75,
+                            120.94, 29.76,
+                            120.93, 29.77,
+                            120.92, 29.78,
+                            120.91, 29.79,
+                            120.90, 29.80,
+                            120.89, 29.81,
+                            120.88, 29.82,
+                            120.87, 29.83,
+                            120.86, 29.84
+                        ]),
+                        material: Cesium.Color.BLUE.withAlpha(0.4),
+                        outline: true,
+                        outlineColor: Cesium.Color.BLUE,
+                        heightReference: Cesium.HeightReference.CLAMP_TO_GROUND
+                    }
+                });
+                waterEntities.push(waterArea);
+            } else {
+                // 清除水位显示
+                waterEntities.forEach(entity => viewer.entities.remove(entity));
+                waterEntities = [];
+            }
+        }
+        
+        // 聚焦到水库
+        function focusOnReservoir() {
+            viewer.camera.flyTo({
+                destination: Cesium.Cartesian3.fromDegrees(
+                    locations.reservoir.lon, 
+                    locations.reservoir.lat, 
+                    2000
+                ),
+                duration: 2.0
+            });
+        }
+        
+        // 添加调试辅助函数
+function debugCameraPosition() {
+    const position = viewer.camera.position;
+    const cartographic = Cesium.Cartographic.fromCartesian(position);
+    const longitude = Cesium.Math.toDegrees(cartographic.longitude);
+    const latitude = Cesium.Math.toDegrees(cartographic.latitude);
+    const height = cartographic.height;
+    
+    console.log(`当前相机位置: 经度${longitude.toFixed(6)}, 纬度${latitude.toFixed(6)}, 高度${height.toFixed(2)}m`);
+    console.log(`相机朝向: heading=${Cesium.Math.toDegrees(viewer.camera.heading).toFixed(2)}°, pitch=${Cesium.Math.toDegrees(viewer.camera.pitch).toFixed(2)}°`);
+}
+
+// 添加模型位置检查函数
+function checkModelPosition() {
+    const modelEntity = viewer.entities.values.find(entity => 
+        entity.model && entity.model.uri && entity.model.uri.getValue().includes('test.glb')
+    );
+    
+    if (modelEntity) {
+        const position = modelEntity.position.getValue();
+        const cartographic = Cesium.Cartographic.fromCartesian(position);
+        const longitude = Cesium.Math.toDegrees(cartographic.longitude);
+        const latitude = Cesium.Math.toDegrees(cartographic.latitude);
+        const height = cartographic.height;
+        
+        console.log(`模型实际位置: 经度${longitude.toFixed(6)}, 纬度${latitude.toFixed(6)}, 高度${height.toFixed(2)}m`);
+        console.log('模型缩放比例:', modelEntity.model.scale.getValue());
+        console.log('模型显示状态:', modelEntity.model.show.getValue());
+        
+        return {longitude, latitude, height};
+    } else {
+        console.log('未找到GLTF模型实体');
+        return null;
+    }
+}
+
+// 在两个端点之间放置GLB模型的函数（增加样式自定义功能）
+function placeGLBBetweenPoints(startLon, startLat, endLon, endLat, glbPath, scale = 50.0, offsetRatio = 0.5, rotationDegrees = 0, styleOptions = {}) {
+    try {
+        // 默认样式配置
+        const defaultStyle = {
+            // 模型样式
+            color: Cesium.Color.WHITE,                    // 模型颜色
+            colorBlendMode: Cesium.ColorBlendMode.REPLACE, // 颜色混合模式
+            silhouetteColor: null,                        // 轮廓颜色
+            silhouetteSize: 0,                           // 轮廓大小
+            
+            // 标签样式
+            labelText: '📦 自定义模型',
+            labelFont: '12pt sans-serif',
+            labelColor: Cesium.Color.WHITE,
+            labelOutlineColor: Cesium.Color.BLACK,
+            labelBackgroundColor: 'rgba(138,43,226,0.8)',
+            labelIcon: '📦',
+            
+            // 高度和显示
+            heightOffset: 0,                             // 高度偏移
+            show: true,                                  // 是否显示
+            
+            // 动画和效果
+            runAnimations: false,                        // 是否运行动画
+            enableLighting: true,                        // 是否启用光照
+            shadows: true                                // 是否投射阴影
+        };
+        
+        // 合并用户自定义样式
+        const style = { ...defaultStyle, ...styleOptions };
+        
+        // 计算位置和朝向
+        const centerLon = startLon + (endLon - startLon) * offsetRatio;
+        const centerLat = startLat + (endLat - startLat) * offsetRatio;
+        
+        const deltaLon = endLon - startLon;
+        const deltaLat = endLat - startLat;
+        const baseHeading = Math.atan2(deltaLon, deltaLat);
+        const additionalRotation = Cesium.Math.toRadians(rotationDegrees);
+        const finalHeading = baseHeading + additionalRotation;
+        
+        // 创建模型实体
+        const modelEntity = viewer.entities.add({
+            position: Cesium.Cartesian3.fromDegrees(centerLon, centerLat, style.heightOffset),
+            orientation: Cesium.Transforms.headingPitchRollQuaternion(
+                Cesium.Cartesian3.fromDegrees(centerLon, centerLat, style.heightOffset),
+                new Cesium.HeadingPitchRoll(finalHeading, 0, 0)
+            ),
+            model: {
+                uri: glbPath,
+                scale: scale,
+                maximumScale: scale,
+                heightReference: Cesium.HeightReference.CLAMP_TO_GROUND,
+                show: style.show,
+                runAnimations: style.runAnimations,
+                clampAnimations: true,
+                colorBlendMode: style.colorBlendMode,
+                color: style.color,
+                silhouetteColor: style.silhouetteColor,
+                silhouetteSize: style.silhouetteSize,
+                shadows: style.shadows ? Cesium.ShadowMode.ENABLED : Cesium.ShadowMode.DISABLED
+            },
+            label: {
+                text: style.labelIcon + ' ' + style.labelText,
+                font: style.labelFont,
+                pixelOffset: new Cesium.Cartesian2(0, -60),
+                fillColor: style.labelColor,
+                outlineColor: style.labelOutlineColor,
+                outlineWidth: 2,
+                style: Cesium.LabelStyle.FILL_AND_OUTLINE,
+                backgroundColor: Cesium.Color.fromCssColorString(style.labelBackgroundColor),
+                backgroundPadding: new Cesium.Cartesian2(8, 4),
+                scaleByDistance: new Cesium.NearFarScalar(100, 1.2, 2000, 0.6)
+            }
+        });
+        
+        console.log(`✅ GLB模型已放置: ${style.labelText}`);
+        console.log(`📐 坐标: ${centerLon.toFixed(6)}, ${centerLat.toFixed(6)}`);
+        console.log(`🎨 颜色: ${style.color.toString()}`);
+        
+        return modelEntity;
+        
+    } catch (error) {
+        console.error('❌ 放置GLB模型失败:', error);
+        return null;
+    }
+}
+
+// 辅助函数：计算两点之间的距离（米）
+function calculateDistance(lon1, lat1, lon2, lat2) {
+    const start = Cesium.Cartesian3.fromDegrees(lon1, lat1);
+    const end = Cesium.Cartesian3.fromDegrees(lon2, lat2);
+    return Cesium.Cartesian3.distance(start, end);
+}
+
+// 辅助函数：自动计算合适的缩放比例
+function getOptimalScale(distance) {
+    if (distance < 100) return 20;      // 很近距离
+    if (distance < 500) return 50;      // 近距离
+    if (distance < 2000) return 80;     // 中等距离
+    if (distance < 5000) return 120;    // 远距离
+    return 200;                         // 很远距离
+}
+
+// 增强版函数：自动计算缩放和多个模型放置（增加旋转功能）
+function placeGLBBetweenPointsAuto(startLon, startLat, endLon, endLat, glbPath, modelCount = 1, rotationDegrees = 0) {
+    const distance = calculateDistance(startLon, startLat, endLon, endLat);
+    const optimalScale = getOptimalScale(distance);
+    
+    console.log(`📏 两点距离: ${distance.toFixed(2)}米, 推荐缩放: ${optimalScale}`);
+    console.log(`🔄 应用旋转角度: ${rotationDegrees}°`);
+    
+    const models = [];
+    
+    for (let i = 0; i < modelCount; i++) {
+        const offsetRatio = modelCount === 1 ? 0.5 : i / (modelCount - 1);
+        const model = placeGLBBetweenPoints(
+            startLon, startLat, endLon, endLat, 
+            glbPath, optimalScale, offsetRatio, rotationDegrees
+        );
+        if (model) models.push(model);
+    }
+    
+    return models;
+}
+
+// 修改后的focusOnGate函数（包含调试信息）
+function focusOnGate(gateNum) {
+    const gates = [locations.gate1, locations.gate2, locations.gate3];
+    const gate = gates[gateNum - 1];
+    
+    console.log(`点击了${gateNum}号闸站，目标坐标: 经度${gate.lon}, 纬度${gate.lat}`);
+    
+    if (gateNum === 1) {
+        // 先检查模型位置
+        const modelPos = checkModelPosition();
+        
+        if (modelPos) {
+            console.log('使用模型实际位置进行定位...');
+            
+            // 方案1：从侧面观察模型（推荐）
+            const offsetDistance = 0.002; // 约200米的偏移
+            viewer.camera.flyTo({
+                destination: Cesium.Cartesian3.fromDegrees(
+                    modelPos.longitude - offsetDistance,  // 向西偏移
+                    modelPos.latitude - offsetDistance,   // 向南偏移
+                    150  // 降低高度到150米
+                ),
+                orientation: {
+                    heading: Cesium.Math.toRadians(45),   // 东北方向观察
+                    pitch: Cesium.Math.toRadians(-30),    // 减少俯角到30度
+                    roll: 0.0
+                },
+                duration: 3.0
+            });
+            
+            // 备选方案：如果上面的方案还是看不到，3秒后尝试更激进的定位
+            setTimeout(() => {
+                console.log('检查模型是否可见，如不可见将尝试备选方案...');
+                
+                // 备选方案：更近距离、更低角度观察
+                viewer.camera.flyTo({
+                    destination: Cesium.Cartesian3.fromDegrees(
+                        modelPos.longitude - 0.001,  // 更近的偏移
+                        modelPos.latitude - 0.001,
+                        80   // 更低的高度
+                    ),
+                    orientation: {
+                        heading: Cesium.Math.toRadians(30),
+                        pitch: Cesium.Math.toRadians(-20),  // 更小的俯角
+                        roll: 0.0
+                    },
+                    duration: 2.0
+                });
+            }, 3500);
+            
+        } else {
+            console.log('未找到模型，使用预设坐标定位...');
+            
+            // 如果找不到模型，使用预设坐标
+            viewer.camera.flyTo({
+                destination: Cesium.Cartesian3.fromDegrees(
+                    gate.lon - 0.002, 
+                    gate.lat - 0.002, 
+                    200
+                ),
+                orientation: {
+                    heading: Cesium.Math.toRadians(45),
+                    pitch: Cesium.Math.toRadians(-35),
+                    roll: 0.0
+                },
+                duration: 3.0
+            });
+        }
+        
+        // 飞行完成后输出调试信息
+        setTimeout(() => {
+            debugCameraPosition();
+            checkModelPosition();
+            
+            // 计算相机到模型的距离
+            const cameraPos = viewer.camera.position;
+            const modelEntity = viewer.entities.values.find(entity => 
+                entity.model && entity.model.uri && entity.model.uri.getValue().includes('test.glb')
+            );
+            
+            if (modelEntity) {
+                const modelPos = modelEntity.position.getValue();
+                const distance = Cesium.Cartesian3.distance(cameraPos, modelPos);
+                console.log(`相机到模型距离: ${distance.toFixed(2)}米`);
+                
+                // 如果距离太远，提示可能的问题
+                if (distance > 500) {
+                    console.log('⚠️ 距离较远，模型可能较小，建议检查模型缩放比例');
+                }
+            }
+        }, 4000);
+        
+    } else {
+        // 其他闸站保持原有逻辑
+        viewer.camera.flyTo({
+            destination: Cesium.Cartesian3.fromDegrees(gate.lon, gate.lat, 1000),
+            duration: 2.0
+        });
+    }
+}
+        
+        // 模拟洪水场景
+        function simulateFlood() {
+            document.getElementById('alertPanel').style.display = 'block';
+            
+            // 更新数据显示
+            document.getElementById('waterLevel').textContent = '26.8m';
+            document.getElementById('waterLevel').style.color = '#f44336';
+            document.getElementById('inflow').textContent = '320 m³/s';
+            document.getElementById('rainfall').textContent = '45.2mm';
+            
+            // 添加洪水警报
+            const alertPanel = document.getElementById('alertPanel');
+            alertPanel.innerHTML = `
+                <div class="panel-title">🚨 洪水预警</div>
+                <div class="alert-item">
+                    <div class="alert-icon">⚠️</div>
+                    <div>水位超过警戒线，建议立即开启泄洪闸</div>
+                </div>
+                <div class="alert-item">
+                    <div class="alert-icon">🌧️</div>
+                    <div>上游降雨量剧增，预计2小时内到达洪峰</div>
+                </div>
+            `;
+            
+            setTimeout(() => {
+                document.getElementById('alertPanel').style.display = 'none';
+                document.getElementById('waterLevel').textContent = '23.5m';
+                document.getElementById('waterLevel').style.color = '#64b5f6';
+                document.getElementById('inflow').textContent = '145 m³/s';
+                document.getElementById('rainfall').textContent = '2.3mm';
+            }, 10000);
+        }
+        
+        // 生成运行报告
+        function generateReport() {
+            alert('正在生成运行报告...\n\n📊 系统状态：正常\n💧 今日平均水位：23.2m\n🔄 闸门操作次数：8次\n⚡ 发电量：1,250 kWh\n🌊 调度水量：2.1万m³');
+        }
+        
+        // 启动数据更新
+        function startDataUpdate() {
+            setInterval(() => {
+                // 模拟实时数据变化
+                const waterLevel = (23.0 + Math.random() * 1.0).toFixed(1);
+                const inflow = Math.floor(140 + Math.random() * 20);
+                const outflow = Math.floor(120 + Math.random() * 20);
+                const gateOpening = Math.floor(60 + Math.random() * 20);
+                
+                document.getElementById('waterLevel').textContent = waterLevel + 'm';
+                document.getElementById('inflow').textContent = inflow + ' m³/s';
+                document.getElementById('outflow').textContent = outflow + ' m³/s';
+                document.getElementById('gateOpening').textContent = gateOpening + '%';
+                
+                // 更新时间
+                document.getElementById('currentTime').textContent = 
+                    new Date().toLocaleTimeString('zh-CN');
+            }, 2000);
+        }
+        
+        // 绘制水位图表
+        function drawWaterChart() {
+            const canvas = document.getElementById('waterChart');
+            const ctx = canvas.getContext('2d');
+            
+            // 模拟24小时水位数据
+            const hours = Array.from({length: 24}, (_, i) => i);
+            const waterLevels = hours.map(h => 23 + Math.sin(h * Math.PI / 12) * 0.5 + Math.random() * 0.2);
+            
+            // 清除画布
+            ctx.clearRect(0, 0, canvas.width, canvas.height);
+            
+            // 绘制网格
+            ctx.strokeStyle = '#333';
+            ctx.lineWidth = 1;
+            for (let i = 0; i <= 10; i++) {
+                const y = i * 12;
+                ctx.beginPath();
+                ctx.moveTo(0, y);
+                ctx.lineTo(canvas.width, y);
+                ctx.stroke();
+            }
+            
+            // 绘制水位曲线
+            ctx.strokeStyle = '#64b5f6';
+            ctx.lineWidth = 2;
+            ctx.beginPath();
+            
+            waterLevels.forEach((level, index) => {
+                const x = (index / (waterLevels.length - 1)) * canvas.width;
+                const y = canvas.height - ((level - 22) / 2 * canvas.height);
+                
+                if (index === 0) {
+                    ctx.moveTo(x, y);
+                } else {
+                    ctx.lineTo(x, y);
+                }
+            });
+            
+            ctx.stroke();
+            
+            // 添加标签
+            ctx.fillStyle = '#fff';
+            ctx.font = '10px sans-serif';
+            ctx.fillText('24h水位趋势', 10, 15);
+            ctx.fillText('22m', 5, canvas.height - 5);
+            ctx.fillText('24m', 5, 15);
+        }
+
+        // 页面加载完成后初始化
+        window.addEventListener('load', initializeSystem);
+
+    </script>
+</body>
+</html>
